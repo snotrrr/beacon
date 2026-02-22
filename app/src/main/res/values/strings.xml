@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">Beacon</string>
+    <string name="load_error">Ошибка загрузки. Проверьте соединение и попробуйте снова</string>
+    <string name="something_went_wrong">Что-то пошло не так...</string>
+    <string name="no_group_selected">Нет расписания. Выберите учебную группу</string>
+    <string name="nothing_there">Сейчас ничего нет</string>
+    <string name="reload">Перезагрузить</string>
+
+    <!-- HOME SCREEN -->
+    <string name="week_status_is">Текущая неделя -</string>
+    <string name="odd">верхняя</string>
+    <string name="even">нижняя</string>
+    <string name="classes_schedule">Расписание занятий</string>
+    <string name="now">Сейчас</string>
+    <string name="msun_website">Сайт МГУ</string>
+    <string name="course">СЭО "Курс"</string>
+
+    <!-- CLASSES SCREEN -->
+    <string name="group">Учебная группа</string>
+
+    <!-- GROUP SELECTORS SCREEN -->
+    <string name="group_selectors">Выбор группы</string>
+    <string name="cant_find_group">Не получается найти свою группу?\nВозможно, её ещё нет на сайте, попробуй выбрать позже.\n\nПока воспользуйся расписанием в PDF:</string>
+
+    <!-- PDF CLASSES SCREEN -->
+    <string name="pdf_classes">Расписание занятий в PDF</string>
+
+    <!-- EXAMS SCREEN -->
+    <string name="exams">Расписание экзаменов</string>
+
+    <!-- SETTINGS SCREEN -->
+    <string name="settings">Настройки</string>
+    <string name="developed_by">Разработано SnotraDev</string>
+    <string name="telegram">ТГ-канал с обновлениями</string>
+    <string name="theme_selector">Тема приложения</string>
+    <string name="dynamic_colors">Динамические цвета</string>
+    <string name="long_break">Часовой перерыв</string>
+    <string name="any_bugs">Нашли баги?</string>
+
+    <string-array name="themes">
+        <item>Система</item>
+        <item>Тёмная</item>
+        <item>Светлая</item>
+    </string-array>
+</resources>
