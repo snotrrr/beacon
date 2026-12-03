@@ -16,32 +16,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.snotradev.msunclasses.data.DataRepository
-import com.snotradev.msunclasses.data.DataState
-import com.snotradev.msunclasses.data.MSUNApi
-import com.snotradev.msunclasses.data.Selector
-import com.snotradev.msunclasses.data.UIThemes
-import com.snotradev.msunclasses.preferences.DataStoreManager
-import com.snotradev.msunclasses.screens.ClassesScreen
-import com.snotradev.msunclasses.screens.GroupSelectorsScreen
+import com.snotradev.msunclasses.data.models.UIThemes
+import com.snotradev.msunclasses.data.network.MSUNApi
+import com.snotradev.msunclasses.screens.GroupSelectorScreen
+import com.snotradev.msunclasses.screens.GroupSelectorScreenRoot
 import com.snotradev.msunclasses.screens.HomeScreenRoot
 import com.snotradev.msunclasses.screens.LinksListScreen
-import com.snotradev.msunclasses.screens.SettingsScreen
+import com.snotradev.msunclasses.screens.LinksListScreenRoot
+import com.snotradev.msunclasses.screens.ScheduleScreenRoot
+import com.snotradev.msunclasses.screens.SettingsScreenRoot
 import com.snotradev.msunclasses.ui.theme.MSUNClassesTheme
-import com.snotradev.msunclasses.utilities.RetryManager
 import com.snotradev.msunclasses.utilities.ViewModelFactoryBuilder
 import com.snotradev.msunclasses.viewmodels.MainViewModel
 
@@ -49,127 +45,107 @@ val LocalNavController = compositionLocalOf<NavHostController> {
     error("No NavController provided!")
 }
 
-val LocalMainViewModel = compositionLocalOf<MainViewModel> {
-    error("No viewmodel provided!")
-}
-
-val LocalViewModelFactoryBuilder = compositionLocalOf<ViewModelFactoryBuilder> {
-    error("No viewmodel factory builder provided!")
-}
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-        val dataStoreManager = DataStoreManager(applicationContext)
-        val dataRepository = DataRepository(dataStoreManager)
-        val retryManager = RetryManager()
-        val viewModelFactoryBuilder = ViewModelFactoryBuilder(dataRepository, retryManager)
-
-        //enableEdgeToEdge()
         WindowCompat.enableEdgeToEdge(window)
 
         setContent {
-            CompositionLocalProvider(
-                LocalNavController provides rememberNavController(),
-                LocalViewModelFactoryBuilder provides viewModelFactoryBuilder,
-                LocalMainViewModel provides viewModel(
-                    factory = viewModelFactoryBuilder.getMainVMFactory()
-                )
-            ) {
+            val beaconApp = application as BeaconApplication
+            val viewModelFactoryBuilder = beaconApp.viewModelFactoryBuilder
 
-                val preferences = LocalMainViewModel.current.preferencesStateFlow.collectAsState().value
-                if (preferences is DataState.Success){
-                    val darkTheme = when (preferences.data.theme){
-                        UIThemes.DARK -> true
-                        UIThemes.LIGHT -> false
-                        UIThemes.SYSTEM -> isSystemInDarkTheme()
-                    }
-                    val dynamicColor = preferences.data.dynamicColors
+            val mainViewModel: MainViewModel =
+                viewModel(factory = viewModelFactoryBuilder.getMainViewModelFactory())
+            val dataStoreReady = mainViewModel.isDataStoreReady.collectAsStateWithLifecycle().value
 
-                    insetsController.isAppearanceLightStatusBars = !darkTheme
-                    MSUNClassesTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
-                        AppBase()
-                    }
-                }else{
-                    Box(Modifier.fillMaxSize().background(colorResource(R.color.ic_launcher_background)))
+            if (dataStoreReady) {
+                val userPreferences = mainViewModel.userPreferencesState.collectAsStateWithLifecycle().value
+
+                val darkTheme = when (userPreferences.theme) {
+                    UIThemes.DARK -> true
+                    UIThemes.LIGHT -> false
+                    UIThemes.SYSTEM -> isSystemInDarkTheme()
                 }
+                val dynamicColor = userPreferences.dynamicColors
+
+                LaunchedEffect(darkTheme) {
+                    insetsController.isAppearanceLightStatusBars = !darkTheme
+                }
+
+                val navController = rememberNavController()
+
+                MSUNClassesTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
+                    CompositionLocalProvider(LocalNavController provides navController) {
+                        AppBase(viewModelFactoryBuilder, mainViewModel)
+                    }
+                }
+            } else {
+                Box(
+                    Modifier.background(MaterialTheme.colorScheme.background)
+                ) {}
             }
         }
     }
 
     @SuppressLint("RestrictedApi")
     @Composable
-    private fun AppBase() {
-        val navCon = LocalNavController.current
-        val mainVM = LocalMainViewModel.current
-        val vmFactoryBuilder = LocalViewModelFactoryBuilder.current
+    private fun AppBase(
+        viewModelFactoryBuilder: ViewModelFactoryBuilder,
+        mainViewModel: MainViewModel
+    ) {
+        val navController = LocalNavController.current
 
-        val previousBackStackSize = remember {mutableIntStateOf(0)}
-        LaunchedEffect(navCon.currentBackStackEntryFlow.collectAsState(null).value) {
-            if (navCon.currentBackStackEntry?.destination?.route == NavRoutes.HOME)
-                mainVM.retryManager.clearBackStack()
-
-            val currentBackStackSize = navCon.currentBackStack.value.size
-            val toContextBackStack = currentBackStackSize > previousBackStackSize.intValue
-            mainVM.retryManager.setContext(
-                navCon.currentBackStackEntry?.destination?.route ?: "",
-                toContextBackStack
-            )
-            previousBackStackSize.intValue = currentBackStackSize
-        }
-
-        NavHost(navCon, startDestination = NavRoutes.HOME,
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        NavHost(
+            navController = navController,
+            startDestination = NavRoutes.HOME,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
             enterTransition = { slideInVertically{ it/60 } + fadeIn() },
             exitTransition = { slideOutVertically{ -it/60 } + fadeOut() },
             popEnterTransition = { slideInVertically{ -it/60 } + fadeIn() },
             popExitTransition = { slideOutVertically{ it/60 } + fadeOut() }
         ){
             composable(NavRoutes.HOME) {
-                HomeScreenRoot(
-                    viewModel(
-                        factory = vmFactoryBuilder.getHomeScreenVMFactory()
-                    )
-                )
+                HomeScreenRoot(mainViewModel)
             }
             composable(NavRoutes.CLASSES) {
-                ClassesScreen()
+                ScheduleScreenRoot(mainViewModel)
             }
             composable(NavRoutes.GROUP_SELECTORS) {
-                GroupSelectorsScreen(
-                    viewModel(
-                        factory = vmFactoryBuilder.getGroupSelectorsVMFactory()
+                GroupSelectorScreenRoot(
+                    mainViewModel = mainViewModel,
+                    groupSelectorViewModel = viewModel(
+                        factory = viewModelFactoryBuilder.getGroupSelectorViewModelFactory()
                     )
                 )
             }
             composable(NavRoutes.PDF_CLASSES) {
-                LinksListScreen(
-                    stringResource(R.string.pdf_classes),
-                    viewModel(
-                    factory = vmFactoryBuilder.getLinksListScreenVMFactory(
-                        "${MSUNApi.MSUN_URL}${MSUNApi.RU}${MSUNApi.RASP}"
-                    )
-                )) { link ->
-                    mainVM.setSelector(Selector(
-                        value = link.value,
-                        type = Selector.SelectorType.PDF,
-                        title = link.key
-                    ))
-                }
+                LinksListScreenRoot(
+                    screenLabel = stringResource(R.string.pdf_schedule),
+                    linksListViewModel = viewModel(
+                        factory = viewModelFactoryBuilder.getLinksListScreenVMFactory(
+                            pageURL = "${MSUNApi.MSUN_URL}${MSUNApi.RU}${MSUNApi.RASP}"
+                        )
+                    ),
+                    mainViewModel = mainViewModel
+                )
             }
             composable(NavRoutes.EXAMS) {
-                LinksListScreen(
-                    stringResource(R.string.exams),
-                    viewModel(
-                    factory = vmFactoryBuilder.getLinksListScreenVMFactory(
+                LinksListScreenRoot(
+                    screenLabel = stringResource(R.string.exams),
+                    linksListViewModel = viewModel(
+                        factory = viewModelFactoryBuilder.getLinksListScreenVMFactory(
                         "${MSUNApi.MSUN_URL}${MSUNApi.RU}${MSUNApi.EXAM}"
-                    )
-                ))
+                        )
+                    ),
+                    mainViewModel = mainViewModel
+                )
             }
             composable(NavRoutes.SETTINGS) {
-                SettingsScreen()
+                SettingsScreenRoot(mainViewModel)
             }
         }
     }

@@ -3,50 +3,46 @@ syntax = "proto3";
 option java_package = "com.snotradev.msunclasses";
 option java_multiple_files = true;
 
-enum Themes{
+enum UIThemesProto{
   SYSTEM = 0;
   DARK = 1;
   LIGHT = 2;
 }
 
-message ScheduleClassProto {
+message LessonProto {
   int32 num = 1;
   string oddData = 2;
   string evenData = 3;
-  string time = 4;
 }
 
-message ScheduleDayProto {
-  string dayName = 1;
-  repeated ScheduleClassProto classes = 2;
+message DailyScheduleProto {
+  repeated LessonProto scheduleItems = 1;
 }
 
-message ScheduleWeekProto {
+message WeeklyScheduleProto {
   string groupName = 1;
-  repeated ScheduleDayProto days = 2;
-}
-
-enum SelectorTypeProto {
-  PDF = 0;
-  HTML = 1;
-}
-
-message SelectorProto {
-  string value = 1;
-  SelectorTypeProto type = 2;
-  string title = 3;
+  repeated DailyScheduleProto dailySchedules = 2;
 }
 
 message IsWeekOddProto {
   bool value = 1;
-  int64 lastUpdated = 2;
+  int32 lastUpdated = 2;
 }
 
-message Configuration {
-  ScheduleWeekProto schedule = 1;
-  SelectorProto selector = 2;
-  IsWeekOddProto isWeekOdd = 3;
-  Themes theme = 4;
-  bool dynamicColor = 5;
-  bool longBreak = 6;
+message UserPreferencesProto {
+  UIThemesProto theme = 1;
+  bool dynamicColors = 2;
+  bool longBreak = 3;
+  string cachedPdfScheduleUri = 4;
+  string cachedPdfExamUri = 5;
+}
+
+message DomainDataProto {
+  WeeklyScheduleProto weeklySchedule = 1;
+  IsWeekOddProto isWeekOdd = 2;
+}
+
+message AppConfigurationProto {
+  DomainDataProto domainData = 1;
+  UserPreferencesProto userPreferences = 2;
 }

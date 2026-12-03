@@ -1,6 +1,13 @@
-package com.snotradev.msunclasses.data
+package com.snotradev.msunclasses.data.network
 
 import com.fleeksoft.ksoup.Ksoup
+import com.snotradev.msunclasses.data.models.DailySchedule
+import com.snotradev.msunclasses.data.models.Lesson
+import com.snotradev.msunclasses.data.models.Link
+import com.snotradev.msunclasses.data.models.LinkGroup
+import com.snotradev.msunclasses.data.models.SelectorData
+import com.snotradev.msunclasses.data.models.SelectorOption
+import com.snotradev.msunclasses.data.models.WeeklySchedule
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.request
@@ -41,7 +48,7 @@ class MSUNApi(private val client: HttpClient) {
         return Ksoup.parse(response.bodyAsText()).selectFirst(".text-primary.text-uppercase") == null
     }
 
-    suspend fun getRasp2(selectorRasp: String): ClassWeek{
+    suspend fun getRasp2(selectorRasp: String): WeeklySchedule {
         val response = client.statusSafeRequest {
             url("$MSUN_URL$RU$RASP2")
             contentType(ContentType.Application.FormUrlEncoded)
@@ -63,10 +70,9 @@ class MSUNApi(private val client: HttpClient) {
         }while (trIndex < rasp2Table.size - 1)
 
         var dropIndex = 2
-        val days = mutableListOf<ClassDay>()
+        val days = mutableListOf<DailySchedule>()
         trNums.forEach { trNum ->
-            val dayName = rasp2Table[dropIndex][RASP2_DAY_COL]?.text() ?: ""
-            val classes = mutableListOf<StudyClass>()
+            val classes = mutableListOf<Lesson>()
 
             var trIndex = dropIndex
             while (trIndex < dropIndex + trNum) {
@@ -89,26 +95,27 @@ class MSUNApi(private val client: HttpClient) {
                     trIndex++
                 }while ((rasp2Table[trIndex-1][RASP2_TIME_COL] === rasp2Table.getOrNull(trIndex)?.get(RASP2_TIME_COL)) || num.isEmpty())
 
-                classes.add(StudyClass(
-                    num = num.toIntOrNull() ?: -1,
-                    oddData = oddData,
-                    evenData = evenData,
-                    time = time,
-                ))
+                classes.add(
+                    Lesson(
+                        num = num.toIntOrNull() ?: -1,
+                        oddData = oddData,
+                        evenData = evenData
+                    )
+                )
             }
 
-            days.add(ClassDay(dayName, classes))
+            days.add(DailySchedule(classes))
             dropIndex += trNum
         }
 
-        return ClassWeek(groupName, days)
+        return WeeklySchedule(groupName, days)
     }
 
-    suspend fun getSelectorRasp2(selectorRasp: String = ""): SelectorData{
+    suspend fun getSelectorRasp2(selectorRasp: String = ""): SelectorData {
         val response = client.statusSafeRequest{
             url("$MSUN_URL$RU$RASP2")
             if (selectorRasp.isNotEmpty()) {
-                method = HttpMethod.Post
+                method = HttpMethod.Companion.Post
                 contentType(ContentType.Application.FormUrlEncoded)
                 setBody("selector_rasp=$selectorRasp")
             }
@@ -119,43 +126,38 @@ class MSUNApi(private val client: HttpClient) {
 
         return SelectorData(
             selectorName = selectorGroup.children()[0].text(),
-            optionNamesList = selectorGroup.children()[1].children().eachText().drop(1),
-            optionValuesList = selectorGroup.children()[1].children().eachAttr("value"),
+            options = selectorGroup.children()[1].children().eachText().drop(1).mapIndexed { index, optionName ->
+                SelectorOption(
+                    name = optionName,
+                    value = selectorGroup.children()[1].children().eachAttr("value")[index]
+                )
+            }
         )
     }
 
-    suspend fun getEduCadetLinks(): Map<String, String> {
-        val response = client.statusSafeRequest {
-            url("$MSUN_URL$RU$EDU_CADET")
-        }
-
-        val linkElements = Ksoup.parse(response.bodyAsText()).select(".card-block")[1].select("p > a")
-        val linksMap = mutableMapOf<String, String>()
-
-        for (element in linkElements){
-            linksMap[element.text()] = "$MSUN_URL${element.attribute("href")?.value ?: continue}"
-        }
-
-        return linksMap
-    }
-
-    suspend fun getTitledLinksFromPage(pageURL: String): Map<String, Map<String, String>> {
+    suspend fun getGroupedLinksFromPage(pageURL: String): List<LinkGroup>{
         val response = client.statusSafeRequest {
             url(pageURL)
         }
 
         val titledLinksElement = Ksoup.parse(response.bodyAsText()).select(".w-100")
         val groupedLinksElements = titledLinksElement.select("p")
-        val titledLinksMap = mutableMapOf<String, Map<String, String>>()
+        val linkGroupList = mutableListOf<LinkGroup>()
         titledLinksElement.select("h3").forEachIndexed { index, titleElement ->
-            val links = mutableMapOf<String, String>()
+            val links = mutableListOf<Link>()
             for (linkElement in groupedLinksElements[index].select("a")) {
-                links[linkElement.text()] = "$MSUN_URL${linkElement.attribute("href")?.value ?: continue}"
+                links.add(Link(
+                    name = linkElement.text(),
+                    value = "$MSUN_URL${linkElement.attribute("href")?.value ?: continue}"
+                ))
             }
-            titledLinksMap[titleElement.text()] = links
+            linkGroupList.add(LinkGroup(
+                categoryTitle = titleElement.text(),
+                links = links
+            ))
         }
 
-        return titledLinksMap
+        return linkGroupList
     }
 
     class InvalidRasp2DataException: Exception("Invalid data in rasp2 table")

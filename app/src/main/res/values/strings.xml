@@ -1,29 +1,37 @@
 <resources>
-    <string name="app_name">Beacon</string>
+    <string name="app_name" translatable="false">Beacon</string>
+    <string name="tg_channel_url" translatable="false">https://t.me/snotrastuff</string>
+    <string name="tg_direct" translatable="false">\?direct</string>
+
     <string name="load_error">Ошибка загрузки. Проверьте соединение и попробуйте снова</string>
     <string name="something_went_wrong">Что-то пошло не так...</string>
-    <string name="no_group_selected">Нет расписания. Выберите учебную группу</string>
-    <string name="nothing_there">Сейчас ничего нет</string>
+    <string name="no_group_selected">Выберите Вашу учебную группу</string>
+    <string name="no_lessons">Свободное время</string>
     <string name="reload">Перезагрузить</string>
+    <string name="clear">Очистить</string>
+    <string name="get_back">Вернуться назад</string>
+    <string name="edit">Редактировать</string>
 
     <!-- HOME SCREEN -->
     <string name="week_status_is">Текущая неделя -</string>
     <string name="odd">верхняя</string>
     <string name="even">нижняя</string>
-    <string name="classes_schedule">Расписание занятий</string>
     <string name="now">Сейчас</string>
     <string name="msun_website">Сайт МГУ</string>
     <string name="course">СЭО "Курс"</string>
+    <string name="brs">БРС</string>
+    <string name="other">Прочее</string>
 
-    <!-- CLASSES SCREEN -->
+    <!-- SCHEDULE SCREEN -->
     <string name="group">Учебная группа</string>
+    <string name="lessons_schedule">Расписание занятий</string>
 
     <!-- GROUP SELECTORS SCREEN -->
     <string name="group_selectors">Выбор группы</string>
-    <string name="cant_find_group">Не получается найти свою группу?\nВозможно, её ещё нет на сайте, попробуй выбрать позже.\n\nПока воспользуйся расписанием в PDF:</string>
+    <string name="cant_find_group">Не получается найти свою группу?\nВозможно, её ещё нет на сайте, попробуйте выбрать позже.\n\nПока воспользуйся расписанием в PDF:</string>
 
-    <!-- PDF CLASSES SCREEN -->
-    <string name="pdf_classes">Расписание занятий в PDF</string>
+    <!-- PDF SCHEDULE SCREEN -->
+    <string name="pdf_schedule">Расписание занятий в PDF</string>
 
     <!-- EXAMS SCREEN -->
     <string name="exams">Расписание экзаменов</string>

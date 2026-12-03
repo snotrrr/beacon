@@ -1,21 +1,20 @@
 package com.snotradev.msunclasses.utilities
 
 import com.snotradev.msunclasses.data.DataRepository
+import com.snotradev.msunclasses.data.LoaderManager
 import com.snotradev.msunclasses.viewmodels.GroupSelectorViewModelFactory
-import com.snotradev.msunclasses.viewmodels.HomeScreenViewModelFactory
 import com.snotradev.msunclasses.viewmodels.LinksListScreenVMFactory
 import com.snotradev.msunclasses.viewmodels.MainViewModelFactory
 
 class ViewModelFactoryBuilder(
-    private val dataRepository: DataRepository,
-    private val retryManager: RetryManager
+    private val dataRepository: DataRepository
 ) {
-    fun getMainVMFactory() = MainViewModelFactory(dataRepository, retryManager)
+    private val loaderManager = LoaderManager()
+    fun getMainViewModelFactory() = MainViewModelFactory(dataRepository, loaderManager)
 
-    fun getGroupSelectorsVMFactory() = GroupSelectorViewModelFactory(dataRepository, retryManager)
-
-    fun getHomeScreenVMFactory() = HomeScreenViewModelFactory(dataRepository, retryManager)
+    fun getGroupSelectorViewModelFactory() =
+        GroupSelectorViewModelFactory(dataRepository, loaderManager)
 
     fun getLinksListScreenVMFactory(pageURL: String) =
-        LinksListScreenVMFactory(pageURL, dataRepository, retryManager)
+        LinksListScreenVMFactory(pageURL, dataRepository, loaderManager)
 }

@@ -1,4 +1,4 @@
-package com.snotradev.msunclasses.data
+package com.snotradev.msunclasses.data.network
 
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
