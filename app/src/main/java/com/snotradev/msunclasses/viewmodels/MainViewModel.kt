@@ -4,41 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.snotradev.msunclasses.AppConfigurationProto
-import com.snotradev.msunclasses.data.BasicLoader
 import com.snotradev.msunclasses.data.DataRepository
-import com.snotradev.msunclasses.data.LoaderManager
-import com.snotradev.msunclasses.data.StatefulLoader
 import com.snotradev.msunclasses.data.local.DataState
 import com.snotradev.msunclasses.data.local.toDomain
 import com.snotradev.msunclasses.data.models.UserPreferences
-import com.snotradev.msunclasses.data.models.WeeklySchedule
+import com.snotradev.msunclasses.data.network.SimpleLoader
+import com.snotradev.msunclasses.data.network.VariableLoader
 import com.snotradev.msunclasses.utilities.getLessonTimeByNumber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.combineTransform
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-class MainViewModel(
-    private val dataRepository: DataRepository,
-    private val loaderManager: LoaderManager
-): ViewModel() {
+class MainViewModel( private val dataRepository: DataRepository ): ViewModel() {
     private val _isDataStoreReady = MutableStateFlow(false)
     val isDataStoreReady = _isDataStoreReady.asStateFlow()
 
@@ -50,30 +40,19 @@ class MainViewModel(
             AppConfigurationProto.getDefaultInstance().toDomain().userPreferences
         )
 
-    val hasErrorsState = loaderManager.hasErrorsFlow()
-        .stateIn(
-            viewModelScope,
-            SharingStarted.Eagerly,
-            false
-        )
-
-    private val scheduleTrigger = Channel<String>(Channel.CONFLATED)
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val scheduleState = merge(
-        dataRepository.domainDataFlow()
-            .mapLatest { DataState.Success(it.weeklySchedule) },
-        scheduleTrigger.receiveAsFlow()
-            .flatMapLatest { dataRepository.getNewScheduleFlow(it) }
-    ).stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        DataState.Processing
-    )
-    val schedule = StatefulLoader<DataState<WeeklySchedule>, String> (
-        stateFlow = scheduleState,
-        onObserve = { loaderManager.observe(it) },
-        onUnObserve = { loaderManager.unObserve(it) }
-    )
+    val schedule = VariableLoader{ triggerFlow ->
+        merge(
+            dataRepository.domainDataFlow()
+                .mapLatest { DataState.Success(it.weeklySchedule) },
+            triggerFlow
+                .flatMapLatest { dataRepository.getNewScheduleFlow(it) }
+        ).stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            DataState.Processing
+        )
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val currentLessonNum = userPreferencesState
@@ -97,24 +76,18 @@ class MainViewModel(
         }
     }
 
-    private val isWeekOddTrigger = Channel<Unit>(Channel.CONFLATED)
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val isWeekOddState = isWeekOddTrigger.receiveAsFlow()
-        .onStart { emit(Unit) }
-        .flatMapLatest {
-            dataRepository.isWeekOddFlow()
-        }
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            DataState.Processing
-        )
-    val isWeekOdd = BasicLoader(
-        stateFlow = isWeekOddState,
-        triggerChannel = isWeekOddTrigger,
-        onObserve = { loaderManager.observe(it) },
-        onUnObserve = { loaderManager.unObserve(it) }
-    )
+    val isWeekOdd = SimpleLoader(
+        autoLoad = true
+    ) { triggerFlow ->
+        triggerFlow
+            .flatMapLatest { dataRepository.isWeekOddFlow() }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                DataState.Processing
+            )
+    }
 
     private fun getCurrentLessonNum(longBreak: Boolean): Int? {
         val now = LocalDateTime.now()
@@ -125,10 +98,6 @@ class MainViewModel(
         return null
     }
 
-    fun retryFailed() = loaderManager.reloadFailed()
-
-    fun setScheduleSelector(selector: String) = scheduleTrigger.trySend(selector)
-
     fun setUserPreferences(setter: (UserPreferences) -> UserPreferences){
         viewModelScope.launch(Dispatchers.IO) {
             dataRepository.setUserPreferences { setter(it) }
@@ -137,10 +106,9 @@ class MainViewModel(
 }
 
 class MainViewModelFactory(
-    private val dataRepository: DataRepository,
-    private val loaderManager: LoaderManager
+    private val dataRepository: DataRepository
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return MainViewModel(dataRepository, loaderManager) as T
+        return MainViewModel(dataRepository) as T
     }
 }

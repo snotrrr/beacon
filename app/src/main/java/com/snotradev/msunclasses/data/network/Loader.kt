@@ -30,7 +30,7 @@ class VariableLoader<D, P>(
 }
 
 class SimpleLoader<D>(
-    autoLoad: Boolean,
+    autoLoad: Boolean = false,
     stateFlowBuilder: (triggerFlow: Flow<Unit>) -> StateFlow<DataState<D>>
 ): Loader<D> {
     private val trigger = Channel<Unit>(Channel.CONFLATED).apply {
